@@ -27,7 +27,7 @@ case $HEX in *with_bootloader*) echo "use <sketch>.ino.hex, not the with_bootloa
 [[ $NAME =~ ^[A-Za-z0-9_]+$ ]] || { echo "the name takes letters, digits and _ only"; exit 1; }
 DIR=${RPU_PLUGIN_DIR:-$HOME/.pinmame/rpu}
 mkdir -p "$DIR"
-[ -f "$DIR/rpu_avr.dylib" ] || echo "note: $DIR/rpu_avr.dylib isn't there yet (avr/build.sh builds it)"
+[ -f "$DIR/rpu_avr.dylib" ] || echo "note: $DIR/rpu_avr.dylib isn't there yet (install-macos.sh puts it there, or avr/build.sh builds it)"
 
 cp "$HEX" "$DIR/rpu_$NAME.hex"
 { echo "rom $MACHINE"; [ -n "$REV" ] && echo "rev $REV"; } > "$DIR/rpu_$NAME.txt"
