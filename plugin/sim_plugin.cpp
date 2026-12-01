@@ -225,6 +225,16 @@ static int PlugDigits() { return RPU_OS_NUM_DIGITS; }
 static int PlugCredits() { return CreditsShown; }
 static int PlugBall() { return BallInPlayShown; }
 
+// as RPU_SetDisplayCredits / BallInPlay draw it: the tens from 10 up, or a 0 there when showBothDigits
+static int PlugSmallDigit(int which, int pos) {
+  int v = which ? BallInPlayShown : CreditsShown;
+  bool both = which ? BallInPlayBoth : CreditsBoth;
+  if (v < 0 || pos < 0 || pos > 1) return -1;
+  v %= 100;
+  if (pos == 1) return v % 10;
+  return (v >= 10 || both) ? v / 10 : -1;
+}
+
 static int PlugSoundCommand() {
   std::lock_guard<std::mutex> g(PlugSoundMu);
   for (auto it = PlugSounds.begin(); it != PlugSounds.end(); ++it) {
@@ -250,6 +260,7 @@ static const rpu_plugin_api PlugApi = {
   RPU_PLUGIN_VERSION, RPU_PLUGIN_GAME,
   PlugStart, PlugRunMs, PlugSetSwitch, PlugLamp, PlugSolenoids, PlugFlippers,
   PlugDigit, PlugDigits, PlugCredits, PlugBall, PlugSoundCommand, RenderAudio, PlugEeprom,
+  PlugSmallDigit,
 };
 
 #ifdef _WIN32

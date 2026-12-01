@@ -15,7 +15,7 @@
 extern "C" {
 #endif
 
-#define RPU_PLUGIN_VERSION 1
+#define RPU_PLUGIN_VERSION 2                          /* 2: small_digit */
 
 typedef struct {
   int version;                                        /* RPU_PLUGIN_VERSION */
@@ -43,6 +43,10 @@ typedef struct {
 
   /* The game's EEPROM, for the host to save; dirty is set when it changed since the last call. */
   const uint8_t *(*eeprom)(int *size, int *dirty);
+
+  /* Version 2. The credit display (which 0) or the ball-in-play / match display (1), as the game shows
+     it: pos 0 the tens, 1 the ones: 0-9, or -1 blank (a leading 0 only if the game asked for both digits). */
+  int (*small_digit)(int which, int pos);
 } rpu_plugin_api;
 
 typedef const rpu_plugin_api *(*rpu_plugin_get_fn)(void);
