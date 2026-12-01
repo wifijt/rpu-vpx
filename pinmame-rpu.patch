@@ -61,10 +61,20 @@ index 9302ef4eb..4e9858717 100644
  	if ( iCheckVal==IDCANCEL ) {
  		sprintf(szTemp, "Game ROMs for '%s' (%s) invalid!", m_szROM, drivers[m_nGameNo]->description);
 diff --git a/src/wpc/by35.c b/src/wpc/by35.c
-index 5a56802d7..f5c6e813e 100644
+index 5a56802d7..2847335c8 100644
 --- a/src/wpc/by35.c
 +++ b/src/wpc/by35.c
-@@ -496,8 +496,17 @@ static struct pia6821_interface by35_pia[] = {{
+@@ -209,6 +209,9 @@ static WRITE_HANDLER(pia1a_w) {
+     }
+     else if ((locals.lastbcd>>4) & ~data & 0x01) { // negative edge
+       locals.bcd[4] = locals.a0>>4;
++      /* RPU (rpu.c): its library sets the digit lines and drops this strobe in one write, so the digit is this
++         write's, not the last one's (the stock ROMs set the digit first) */
++      if (by35_rpuHook) locals.a1 = data;
+       by35_dispStrobe(0x10);
+     }
+     locals.lastbcd = (locals.lastbcd & 0x0f) | ((data & 0x01)<<4);
+@@ -496,8 +499,17 @@ static struct pia6821_interface by35_pia[] = {{
  /* IRQ: A/B              */  piaIrq2,piaIrq3
  }};
  
@@ -109,7 +119,7 @@ index 907b58301..f261ac044 100644
  const struct GameDriver *test_drivers[] = { 0 };
 diff --git a/src/wpc/rpu.c b/src/wpc/rpu.c
 new file mode 100644
-index 000000000..1603ffa23
+index 000000000..1a29ec63f
 --- /dev/null
 +++ b/src/wpc/rpu.c
 @@ -0,0 +1,715 @@
@@ -557,7 +567,7 @@ index 000000000..1603ffa23
 +  stream_init_multi(2, names, levels, Machine->sample_rate, 0, rpu_hexwav_update);
 +  return 0;
 +}
-+static void rpu_hexwav_stop(void) {}
++static void rpu_hexwav_stop(void) { by35_rpuHook = NULL; s6_rpuHook = NULL; }   /* a stock game next runs as it is */
 +static struct CustomSound_interface rpu_hexWavInt = {rpu_hexwav_start, rpu_hexwav_stop};
 +
 +/* System 6 as it is, sound board included, plus the WAV channel. Without the sound ROM the sound CPU gets an
