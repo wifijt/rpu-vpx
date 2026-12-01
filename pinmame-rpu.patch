@@ -109,10 +109,10 @@ index 907b58301..f261ac044 100644
  const struct GameDriver *test_drivers[] = { 0 };
 diff --git a/src/wpc/rpu.c b/src/wpc/rpu.c
 new file mode 100644
-index 000000000..45efe38d0
+index 000000000..1603ffa23
 --- /dev/null
 +++ b/src/wpc/rpu.c
-@@ -0,0 +1,699 @@
+@@ -0,0 +1,715 @@
 +// license:BSD-3-Clause
 +/************************************************************************************************
 +  RPU: RetroPinUpgrade games on the machines they were written for.
@@ -213,7 +213,10 @@ index 000000000..45efe38d0
 +#endif
 +  if (!get) { logerror("RPU: can't load %s\n", path); fprintf(stderr, "RPU: can't load %s\n", path); return NULL; }
 +  const rpu_plugin_api *g = get();
-+  if (!g || g->version != RPU_PLUGIN_VERSION) { fprintf(stderr, "RPU: %s is plugin version %d, not %d\n", path, g ? g->version : 0, RPU_PLUGIN_VERSION); return NULL; }
++  if (!g || g->version < 1 || g->version > RPU_PLUGIN_VERSION) {   /* 1 still works: small_digit is the only addition */
++    fprintf(stderr, "RPU: %s is plugin version %d, not 1-%d\n", path, g ? g->version : 0, RPU_PLUGIN_VERSION);
++    return NULL;
++  }
 +  return g;
 +}
 +
@@ -273,6 +276,17 @@ index 000000000..45efe38d0
 +  }
 +}
 +
++/*-- the credit (which 0) or ball-in-play (1) display's digit, pos 0 the tens: 0-9, or -1 blank. A version 1
++     plugin gives only the number: lead says whether its tens show a 0 under 10 --*/
++static int rpu_small_digit(int which, int pos, int lead) {
++  int v;
++  if (rpu.g->version >= 2) return rpu.g->small_digit(which, pos);
++  v = which ? rpu.g->ball_in_play() : rpu.g->credits();
++  if (v < 0) return -1;
++  if (pos) return v % 10;
++  return v >= 10 || lead ? (v / 10) % 10 : -1;
++}
++
 +/*-- every frame, Bally -35: 60 lamps, coils 1-15 one at a time, 18-20 held, 6-digit displays --*/
 +static void rpu_by35_vblank(void) {
 +  int l, d, p, flip = rpu.g->flippers_enabled();
@@ -299,11 +313,12 @@ index 000000000..45efe38d0
 +      }
 +  }
 +  {
-+    int c = rpu.g->credits(), b = rpu.g->ball_in_play();
-+    coreGlobals.segments[35].w = c < 10 ? 0 : core_bcd2seg7[(c / 10) % 10];
-+    coreGlobals.segments[36].w = c < 0 ? 0 : core_bcd2seg7[c % 10];
-+    coreGlobals.segments[38].w = b < 10 ? 0 : core_bcd2seg7[(b / 10) % 10];
-+    coreGlobals.segments[39].w = b < 0 ? 0 : core_bcd2seg7[b % 10];
++    static const int at[2] = {35, 38};
++    for (d = 0; d < 2; d++)
++      for (p = 0; p < 2; p++) {
++        int v = rpu_small_digit(d, p, 0);
++        coreGlobals.segments[at[d] + p].w = v < 0 ? 0 : core_bcd2seg7[v];
++      }
 +  }
 +  core_updateSw(flip);
 +}
@@ -338,11 +353,12 @@ index 000000000..45efe38d0
 +  }
 +  /* the credit and ball-in-play displays: two digits each */
 +  {
-+    int c = rpu.g->credits(), b = rpu.g->ball_in_play();
-+    coreGlobals.segments[14].w = c < 0 ? 0 : core_bcd2seg7[(c / 10) % 10];
-+    coreGlobals.segments[15].w = c < 0 ? 0 : core_bcd2seg7[c % 10];
-+    coreGlobals.segments[6].w = b < 0 ? 0 : core_bcd2seg7[(b / 10) % 10];
-+    coreGlobals.segments[7].w = b < 0 ? 0 : core_bcd2seg7[b % 10];
++    static const int at[2] = {14, 6};
++    for (d = 0; d < 2; d++)
++      for (p = 0; p < 2; p++) {
++        int v = rpu_small_digit(d, p, 1);
++        coreGlobals.segments[at[d] + p].w = v < 0 ? 0 : core_bcd2seg7[v];
++      }
 +  }
 +  core_updateSw(rpu.g->flippers_enabled());
 +}
@@ -865,10 +881,10 @@ index 000000000..2fa969d4a
 +#endif
 diff --git a/src/wpc/rpu_plugin.h b/src/wpc/rpu_plugin.h
 new file mode 100644
-index 000000000..c8e0c2c3d
+index 000000000..7074afafa
 --- /dev/null
 +++ b/src/wpc/rpu_plugin.h
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,58 @@
 +/* rpu-pinmame: the interface between PinMAME's RPU driver and an RPU game built as a plugin.
 + *
 + * Copyright (C) 2026 John Turner (wifijt). The game plugin is GPL-3.0, like RPU and rpu-sim; this
@@ -886,7 +902,7 @@ index 000000000..c8e0c2c3d
 +extern "C" {
 +#endif
 +
-+#define RPU_PLUGIN_VERSION 1
++#define RPU_PLUGIN_VERSION 2                          /* 2: small_digit */
 +
 +typedef struct {
 +  int version;                                        /* RPU_PLUGIN_VERSION */
@@ -914,6 +930,10 @@ index 000000000..c8e0c2c3d
 +
 +  /* The game's EEPROM, for the host to save; dirty is set when it changed since the last call. */
 +  const uint8_t *(*eeprom)(int *size, int *dirty);
++
++  /* Version 2. The credit display (which 0) or the ball-in-play / match display (1), as the game shows
++     it: pos 0 the tens, 1 the ones: 0-9, or -1 blank (a leading 0 only if the game asked for both digits). */
++  int (*small_digit)(int which, int pos);
 +} rpu_plugin_api;
 +
 +typedef const rpu_plugin_api *(*rpu_plugin_get_fn)(void);
