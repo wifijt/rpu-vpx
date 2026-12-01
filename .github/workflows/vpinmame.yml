@@ -69,10 +69,66 @@ jobs:
         with:
           name: rpu-vpinmame64-${{ github.sha }}
           path: out
-      - name: Release (v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  # VPX Standalone 10.8.1 on Apple silicon: libpinmame at PINMAME_BASE (VPX's own commit) plus the patch, and
+  # rpu_avr.dylib. install-macos.sh puts them in place; the same as tools/install-vpx-macos.sh, prebuilt.
+  macos:
+    name: libpinmame (RPU), macOS arm64
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - name: PinMAME at PINMAME_BASE
+        run: |
+          git clone -q --filter=blob:none --no-checkout https://github.com/vpinball/pinmame.git pinmame
+          git -C pinmame checkout -q "$(cat PINMAME_BASE)"
+          git -C pinmame apply ../pinmame-rpu.patch
+      - name: Build
+        working-directory: pinmame
+        run: |
+          cp cmake/libpinmame/CMakeLists.txt .
+          cmake -DCMAKE_BUILD_TYPE=Release -DPLATFORM=macos -DARCH=arm64 -DBUILD_STATIC=OFF -B build > /dev/null
+          cmake --build build --target pinmame_shared -- -j4
+      - name: rpu_avr.dylib
+        run: |
+          git clone -q https://github.com/buserror/simavr.git ../simavr
+          git -C ../simavr checkout -q "$(cat avr/SIMAVR_BASE)"
+          avr/build.sh ../simavr
+          nm -gU avr/rpu_avr.dylib | grep rpu_avr_get
+      - name: Package
+        run: |
+          mkdir -p out/rpu
+          cp pinmame/build/libpinmame.3.7.0.dylib out/
+          cp avr/rpu_avr.dylib out/rpu/
+          cp tools/install-macos.sh tools/add-game.sh out/
+          cp pinmame/release/license.txt out/pinmame-license.txt
+          cp README.md COPYING LICENSE-BSD out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rpu-vpx-macos-${{ github.sha }}
+          path: out
+
+  release:
+    name: Release (v* tags)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: rpu-vpinmame64-${{ github.sha }}
+          path: win
+      - uses: actions/download-artifact@v7
+        with:
+          name: rpu-vpx-macos-${{ github.sha }}
+          path: mac
+      - name: Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          (cd out && 7z a ../rpu-vpinmame64-${{ github.ref_name }}.zip . > /dev/null)
-          gh release create "${{ github.ref_name }}" rpu-vpinmame64-${{ github.ref_name }}.zip --prerelease --title "${{ github.ref_name }}" --notes "VPinMAME64 with the RPU driver."
+          chmod +x mac/*.sh
+          (cd win && zip -qr ../rpu-vpinmame64-${{ github.ref_name }}.zip .)
+          (cd mac && zip -qr ../rpu-vpx-macos-${{ github.ref_name }}.zip .)
+          gh release create "${{ github.ref_name }}" -R "${{ github.repository }}" \
+            rpu-vpinmame64-${{ github.ref_name }}.zip rpu-vpx-macos-${{ github.ref_name }}.zip \
+            --prerelease --title "${{ github.ref_name }}" \
+            --notes "VPinMAME64 with the RPU driver (Windows), and libpinmame with the RPU driver for VPX Standalone 10.8.1 (Mac, Apple silicon)."

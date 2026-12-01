@@ -39,7 +39,23 @@ After you change your game, export again and run step 7 without `-Table`. Your g
 
 ## Quick start (Mac)
 
-There's no ready-made Mac download yet: you build it from this repo.
+Once:
+
+1. Install [VPX Standalone 10.8.1](https://github.com/vpinball/vpinball/releases) in `/Applications` or
+   `~/Applications`.
+2. Download `rpu-vpx-macos-<version>.zip` from this repo's Releases (Apple silicon) and unzip it.
+3. In Terminal, in that folder: `bash install-macos.sh`. It puts the RPU PinMAME into VPX, re-signs the app for
+   your Mac, and copies `rpu_avr.dylib` to `~/.pinmame/rpu/`. If VPX is somewhere else, give the app:
+   `bash install-macos.sh /path/to/VPinballX_BGFX.app`. Run it again after each VPX update.
+
+For each game:
+
+4. `bash add-game.sh MyGame.ino.hex mygame startreb --sounds ~/MyGame/sounds --table ~/Tables/"Star Trek.vpx"`
+   (a board rev other than the default goes after the machine: `... startreb 101 ...`).
+
+### Building it yourself (Mac)
+
+For another VPX release or an Intel Mac, build from this repo:
 
 1. Install [VPX Standalone](https://github.com/vpinball/vpinball/releases) in `/Applications` or `~/Applications`.
 2. `tools/install-vpx-macos.sh <PINMAME_SHA>` builds the RPU PinMAME and puts it into VPX. `<PINMAME_SHA>` is the
@@ -108,10 +124,10 @@ doesn't run RPU's real hardware code. If a folder has both, the `.hex` wins.
 - `pinmame-rpu.patch`: the RPU driver (`src/wpc/rpu.c`) against PinMAME at `PINMAME_BASE`.
 - `avr/`: `rpu_avr`, the emulated Mega and the bus bridge (simavr at `avr/SIMAVR_BASE`), and its WAV Trigger.
 - `plugin/`: the interfaces (`rpu_avr.h`, `rpu_plugin.h`) and the compiled plugin's rpu-sim glue.
-- `tools/`: `add-game.ps1` / `add-game.sh` (the setup script), `install-vpx-macos.sh`, `pmtest.cpp` (a game in
+- `tools/`: `add-game.ps1` / `add-game.sh` (the setup script), `install-macos.sh` (the Mac zip's installer), `install-vpx-macos.sh`, `pmtest.cpp` (a game in
   libpinmame with no table), `plugtest.c`.
 - `docs/hex-design.md`: how the `.hex` version works.
-- `.github/workflows/vpinmame.yml`: builds `VPinMAME64.dll` and `rpu_avr.dll`; a `v*` tag makes a release.
+- `.github/workflows/vpinmame.yml`: builds `VPinMAME64.dll` and `rpu_avr.dll` (Windows) and `libpinmame` and `rpu_avr.dylib` (Mac); a `v*` tag makes a release with both zips.
 
 ## Credits and licence
 
